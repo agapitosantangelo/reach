@@ -207,7 +207,7 @@ Promise.all([getJSON('data/meta.json'),getJSON('data/points.json'),getJSON('data
     window.REACH={get map(){return map},get M(){return M},get R(){return R},select,setThreshold,setSvc,showTab};}).catch(fail);
 
 function decode(s){const pts=[];let i=0,lat=0,lon=0;while(i<s.length){for(let w=0;w<2;w++){let res=0,sh=0,b;do{b=s.charCodeAt(i++)-63;res|=(b&0x1f)<<sh;sh+=5;}while(b>=0x20);const d=(res&1)?~(res>>1):(res>>1);if(w===0)lat+=d;else lon+=d;}pts.push([lon/1e5,lat/1e5]);}return pts;}
-const fmtMin=v=>v==null?'–':(Math.round(v)+' min');
+const fmtMin=v=>v==null?'–':(v>(M&&M.cap_min||120)?'> '+(M&&M.cap_min||120)+' min':Math.round(v)+' min');
 const fmtKm=v=>v==null?'':(v<10?v.toFixed(1):Math.round(v))+' km';
 
 function init(){
@@ -296,7 +296,7 @@ async function select(id,fly){const c=M.comuni[id];if(!c||!map.getLayer('points'
   for(const t of TYPES)for(const [pid,min] of (R[t]||[]))map.setFeatureState({source:'points',id:pid},{off:false,min});
   for(const cid in M.comuni)map.setFeatureState({source:'comuni',id:cid},{dim:cid!==id});
   applyReach();writeHash();
-  if(fly!==false){const b=[[c.x,c.y],[c.x,c.y]];for(const f of feats)if(f.properties.min<=Math.max(thr,30))for(const [x,y] of f.geometry.coordinates){if(x<b[0][0])b[0][0]=x;if(x>b[1][0])b[1][0]=x;if(y<b[0][1])b[0][1]=y;if(y>b[1][1])b[1][1]=y;}
+  if(fly!==false){const b=[[c.x,c.y],[c.x,c.y]];for(const f of feats)if(f.properties.near&&f.properties.min<=(M.cap_min||120)||f.properties.min<=Math.max(thr,30))for(const [x,y] of f.geometry.coordinates){if(x<b[0][0])b[0][0]=x;if(x>b[1][0])b[1][0]=x;if(y<b[0][1])b[0][1]=y;if(y>b[1][1])b[1][1]=y;}
     map.fitBounds(b,{padding:window.innerWidth<880?30:60,maxZoom:10.5,duration:900});}
   showTab('map');
 }
@@ -316,7 +316,7 @@ function renderSel(counts,state){const c=M.comuni[selId];const box=$('#sel');
   if(state==='loading'){h+='<p class="hint">Loading routes…</p>';}
   else if(state==='error'){h+='<div class="warn">Routes for this municipality could not be loaded.</div>';}
   else{
-    h+='<div class="counts">'+TYPES.map(t=>{const items=R[t]||[];const near=items[0];return '<div style="border-top:3px solid '+COL[t]+'"><div class="n">'+counts[t]+(counts[t+'p']?'+':'')+'</div><div class="l">'+PLURAL[t]+' within '+thr+' min</div><div class="m">nearest '+(near?fmtMin(near[1])+' · '+fmtKm(near[2]):'none within 120 min')+'</div></div>';}).join('')+'</div>';
+    h+='<div class="counts">'+TYPES.map(t=>{const items=R[t]||[];const near=items[0]&&items[0][1]<=(M.cap_min||120)?items[0]:null;return '<div style="border-top:3px solid '+COL[t]+'"><div class="n">'+counts[t]+(counts[t+'p']?'+':'')+'</div><div class="l">'+PLURAL[t]+' within '+thr+' min</div><div class="m">nearest '+(near?fmtMin(near[1])+' · '+fmtKm(near[2]):'none within 120 min')+'</div></div>';}).join('')+'</div>';
     const rows=[];for(const t of TYPES)(R[t]||[]).forEach((it,i)=>rows.push({t,i,it}));rows.sort((a,b)=>a.it[1]-b.it[1]);
     h+='<table class="cls"><thead><tr><th>Service</th><th>Class</th><th>Min</th><th>Km</th></tr></thead><tbody>'+rows.map(r=>{const p=P[pointIdx[r.it[0]]];
       return '<tr class="'+(r.it[1]<=thr?'':'out')+(r.i===0?' near':'')+'"><td><i style="background:'+COL[r.t]+'"></i>'+LABEL[r.t]+(r.i===0?' (nearest)':'')+'</td><td>'+esc(CLS[p[2]]||p[2])+'</td><td>'+Math.round(r.it[1])+'</td><td>'+(r.it[2]<10?r.it[2].toFixed(1):Math.round(r.it[2]))+'</td></tr>';}).join('')+'</tbody></table>';
