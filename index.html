@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reach Observatory &mdash; essential services by car, Italian municipalities</title>
+<meta name="description" content="Pick an Italian municipality and drag a travel-time threshold: see which hospitals, upper-secondary schools and railway stations are reachable by car, with the road routes, for all 7,896 municipalities.">
+<meta name="author" content="Agapito Emanuele Santangelo">
+<link rel="canonical" href="https://agapitosantangelo.github.io/reach/">
+<meta property="og:title" content="Reach Observatory — essential services by car">
+<meta property="og:description" content="Which hospitals, schools and railway stations can each Italian municipality reach by car, and in how many minutes? A chronotrains-style map of the three SNAI essential services.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://agapitosantangelo.github.io/reach/">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:ital,wght@0,400;0,500;0,600;1,400&family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<style>
+:root{--bg:#fbfaf6;--paper:#fff;--ink:#1a1a1a;--ink-soft:#4a4a4a;--ink-mute:#6b6764;--rule:#d6d3cc;--rule-soft:#ece9e0;
+--accent:#1a3a6e;--accent-h:#c14b3f;--pre:#e87d72;--h:#d7301f;--s:#2b6cb0;--t:#2a9d8f;--serif:"Crimson Pro",Georgia,serif;--sans:"Geist",-apple-system,"Helvetica Neue",Arial,sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:var(--serif);color:var(--ink);background:var(--bg);font-size:17px;line-height:1.45;display:flex;flex-direction:column;min-height:100vh}
+a{color:var(--accent)}a:hover{color:var(--accent-h)}
+header{border-bottom:1px solid var(--rule);padding:.7rem 1.2rem;display:flex;align-items:baseline;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+header h1{font-size:1.35rem;font-weight:600;margin:0;letter-spacing:-.01em}
+header h1 small{font-weight:400;color:var(--ink-mute);font-size:.95rem;margin-left:.5rem}
+header .by{font-family:var(--sans);font-size:.74rem;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-mute)}
+header .by a{text-decoration:none}
+main{flex:1;display:grid;grid-template-columns:minmax(0,7fr) minmax(320px,3fr);min-height:0}
+#mapwrap{position:relative;display:flex;flex-direction:column;min-height:60vh;border-right:1px solid var(--rule)}
+#mapbox{position:relative;flex:1;min-height:0;display:flex}
+#map{flex:1;min-height:0;background:#eef0f2}
+#varbar{display:flex;align-items:center;gap:.8rem;flex-wrap:wrap;padding:.5rem 1rem;border-top:1px solid var(--rule);background:var(--paper);font-family:var(--sans);font-size:.78rem;color:var(--ink-mute)}
+#varbar .seg{display:inline-flex;border:1px solid var(--accent)}
+#varbar .seg button{font-family:var(--sans);font-size:.72rem;letter-spacing:.04em;text-transform:uppercase;border:0;background:var(--paper);color:var(--accent);padding:.33rem .6rem;cursor:pointer}
+#varbar .seg button.on{background:var(--accent);color:#fff}
+#varbar .count{margin-left:auto;font-size:.8rem;color:var(--ink)}
+#varbar .count b{font-weight:600}
+#varbar .count i{display:inline-block;width:9px;height:9px;border-radius:50%;margin:0 .25rem 0 .5rem;vertical-align:-1px}
+#thrbar{display:flex;align-items:center;gap:.9rem;padding:.45rem 1rem .35rem;border-top:1px solid var(--rule-soft);background:var(--paper);font-family:var(--sans)}
+#thrbar .thr{font-family:var(--serif);font-size:1.9rem;font-weight:600;color:var(--accent);min-width:5.6rem;line-height:1}
+#thrbar .thr small{font-size:.9rem;font-weight:400;color:var(--ink-mute)}
+#thrbar input[type=range]{flex:1;accent-color:var(--accent)}
+#thrbar button{font-family:var(--sans);font-size:.78rem;letter-spacing:.05em;text-transform:uppercase;border:1px solid var(--accent);background:var(--paper);color:var(--accent);padding:.35rem .7rem;cursor:pointer}
+#thrbar button:hover{border-color:var(--accent-h);color:var(--accent-h)}
+.ticks{display:flex;justify-content:space-between;font-size:.66rem;color:var(--ink-mute);padding:0 1rem .35rem;background:var(--paper);font-family:var(--sans)}
+#legend{position:absolute;left:12px;bottom:12px;background:rgba(255,255,255,.92);border:1px solid var(--rule);padding:.45rem .6rem;font-family:var(--sans);font-size:.68rem;color:var(--ink-soft);width:220px}
+#legend .bar{height:10px;border:1px solid var(--rule);margin:.3rem 0 .15rem}
+#legend .lab{display:flex;justify-content:space-between}
+#legend .row{display:flex;align-items:center;gap:.35rem;margin-top:.3rem;flex-wrap:wrap}
+#legend .row i{display:inline-block;width:10px;height:10px;border-radius:50%;border:1px solid rgba(0,0,0,.2)}
+#legend .row i.nd{border-radius:0;background:#cfcfcf;border:1px solid var(--rule)}
+#mapctl{position:absolute;top:12px;left:12px;display:flex;gap:.4rem;align-items:center;font-family:var(--sans)}
+#mapctl input{font:inherit;font-size:.85rem;padding:.4rem .6rem;border:1px solid var(--rule);background:rgba(255,255,255,.95);width:240px}
+#mapctl button{font-size:.72rem;letter-spacing:.05em;text-transform:uppercase;border:1px solid var(--rule);background:rgba(255,255,255,.95);padding:.4rem .6rem;cursor:pointer;color:var(--ink-soft)}
+.tip{position:absolute;pointer-events:none;background:rgba(26,26,26,.92);color:#fff;font-family:var(--sans);font-size:.76rem;padding:.35rem .55rem;border-radius:2px;transform:translate(12px,-50%);white-space:nowrap;display:none;z-index:5}
+.tip b{font-weight:600}
+.error-box{margin:2rem;padding:1.2rem 1.4rem;border:1px solid var(--accent-h);background:var(--paper);max-width:40ch}
+#panel{display:flex;flex-direction:column;min-height:0;background:var(--paper)}
+.tabs{display:flex;border-bottom:1px solid var(--rule);font-family:var(--sans)}
+.tabs button{flex:1;background:none;border:0;border-bottom:2px solid transparent;padding:.65rem .3rem;font-family:var(--sans);font-size:.72rem;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-mute);cursor:pointer}
+.tabs button.active{color:var(--accent);border-bottom-color:var(--accent)}
+.tab{display:none;padding:1rem 1.2rem 1.4rem;overflow:auto;flex:1}
+.tab.active{display:block}
+.tab h2{font-size:1.15rem;font-weight:600;margin:0 0 .4rem;letter-spacing:-.01em}
+.tab h3{font-size:.95rem;font-weight:600;margin:1rem 0 .3rem}
+.tab p{margin:.3rem 0 .6rem;color:var(--ink-soft);font-size:.95rem}
+.tab p.small{font-size:.82rem;color:var(--ink-mute)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:.15rem .8rem;font-size:.88rem;margin:.4rem 0 .6rem}
+.kv dt{font-family:var(--sans);font-size:.66rem;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-mute);padding-top:.2rem}
+.kv dd{margin:0;color:var(--ink-soft)}
+.sub{font-family:var(--sans);font-size:.74rem;color:var(--ink-mute);margin:-.2rem 0 .5rem}
+.warn{font-family:var(--sans);font-size:.78rem;color:#b3574e;border:1px solid var(--pre);padding:.4rem .6rem;margin:.4rem 0}
+.counts{display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem;margin:.5rem 0 .7rem;font-family:var(--sans)}
+.counts div{border:1px solid var(--rule-soft);padding:.4rem .5rem}
+.counts .n{font-family:var(--serif);font-size:1.6rem;font-weight:600;line-height:1.1}
+.counts .l{font-size:.64rem;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-mute)}
+.counts .m{font-size:.72rem;color:var(--ink-soft)}
+table.cls{width:100%;border-collapse:collapse;font-family:var(--sans);font-size:.74rem;margin:.6rem 0}
+table.cls th{text-align:right;font-weight:500;color:var(--ink-mute);border-bottom:1px solid var(--rule);padding:.25rem .3rem;font-size:.64rem;text-transform:uppercase;letter-spacing:.04em}
+table.cls th:first-child,table.cls td:first-child{text-align:left}
+table.cls td{text-align:right;padding:.28rem .3rem;border-bottom:1px solid var(--rule-soft);white-space:nowrap}
+table.cls td i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:.35rem;vertical-align:-1px}
+table.cls tr.out td{color:var(--ink-mute);opacity:.55}
+table.cls tr.near td{font-weight:600}
+table.cls tr.sel td{background:#f3efe2}
+table.cls tr.head td{cursor:default;font-weight:600;color:var(--ink);background:var(--bg)}
+table.cls.click td{cursor:pointer}
+.hint{font-family:var(--sans);font-size:.74rem;color:var(--ink-mute)}
+.cite{font-size:.84rem;background:var(--bg);border-left:3px solid var(--rule);padding:.5rem .7rem;margin:.4rem 0}
+ul.plain{padding-left:1.1rem;margin:.2rem 0 .6rem;font-size:.9rem;color:var(--ink-soft)}
+#back{font-family:var(--sans);font-size:.72rem;letter-spacing:.05em;text-transform:uppercase;border:1px solid var(--rule);background:var(--paper);color:var(--ink-soft);padding:.3rem .6rem;cursor:pointer;margin:.2rem 0 .6rem}
+#rgtable{overflow-x:auto}
+footer{border-top:1px solid var(--rule);padding:.5rem 1.2rem;font-family:var(--sans);font-size:.7rem;color:var(--ink-mute)}
+@media (max-width:880px){html,body{height:auto}main{grid-template-columns:minmax(0,1fr)}#mapwrap{border-right:0;border-bottom:1px solid var(--rule)}#panel{max-height:none}.tab{overflow:visible;flex:none}table.cls{font-size:.68rem}#mapctl input{width:170px}header h1 small{display:block;margin:0}#legend{width:180px}#varbar .count{margin-left:0;width:100%}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Reach Observatory <small>essential services by car, Italian municipalities</small></h1>
+  <div class="by">By <a href="https://agapitosantangelo.github.io/en/">Agapito E. Santangelo</a> &middot; <a href="https://agapitosantangelo.github.io/en/portfolio.html">Portfolio</a></div>
+</header>
+<main>
+  <div id="mapwrap">
+   <div id="mapbox">
+    <div id="map"></div>
+    <div id="mapctl">
+      <input id="search" list="names" placeholder="Search a municipality…" autocomplete="off" aria-label="Search a municipality">
+      <datalist id="names"></datalist>
+      <button id="reset" type="button">Reset view</button>
+    </div>
+    <div id="legend">
+      <div id="legtitle">Loading…</div>
+      <div class="bar" id="legbar"></div>
+      <div class="lab" id="leglab"></div>
+      <div class="row"><i style="background:var(--h)"></i> hospital DEA I/II <i style="background:var(--s);margin-left:.4rem"></i> school <i style="background:var(--t);margin-left:.4rem"></i> station</div>
+      <div class="row"><i class="nd"></i> no data</div>
+    </div>
+    <div class="tip" id="tip"></div>
+   </div>
+    <div id="varbar">
+      <span>Minutes to nearest <span class="seg"><button data-svc="0" class="on" type="button">Hospital</button><button data-svc="1" type="button">School</button><button data-svc="2" type="button">Station</button></span></span>
+      <span class="count" id="count">Click a municipality to see what it reaches.</span>
+    </div>
+    <div id="thrbar">
+      <span class="thr"><span id="thrlab">30</span><small> min</small></span>
+      <input type="range" id="thr" min="5" max="120" value="30" step="5" aria-label="Travel-time threshold">
+      <button id="play" type="button">Play</button>
+    </div>
+    <div class="ticks" id="ticks"><span>5 min</span><span>30</span><span>60</span><span>90</span><span>120 min</span></div>
+  </div>
+  <div id="panel">
+    <div class="tabs" role="tablist">
+      <button data-tab="map" class="active" role="tab">Map</button>
+      <button data-tab="regions" role="tab">Regions</button>
+      <button data-tab="method" role="tab">Data &amp; method</button>
+    </div>
+    <section class="tab active" id="tab-map">
+      <div id="sel"></div>
+    </section>
+    <section class="tab" id="tab-regions">
+      <h2>Regions</h2>
+      <p class="small">Share of municipalities with a service within 30 minutes by car, median minutes to the nearest hospital, and share of inner-area municipalities (SNAI classes D, E, F). Click a row to highlight the region on the map.</p>
+      <div id="rgtable"></div>
+    </section>
+    <section class="tab" id="tab-method">
+      <h2>Data &amp; method</h2>
+      <h3>Why these three services</h3>
+      <p>The Italian <strong>National Strategy for Inner Areas</strong> (SNAI) classifies municipalities by their distance from a &ldquo;service hub&rdquo;: a municipality (or group of neighbours) that offers, together, a hospital with an emergency department, a full range of upper-secondary schools and a reasonably served railway station. Municipalities more than 27.7, 40.9 and 66.9 minutes away are <em>intermediate</em>, <em>peripheral</em> and <em>ultra-peripheral</em>. This map looks at the three services one by one, from the point of view of each municipality.</p>
+      <h3>Services</h3>
+      <ul class="plain">
+        <li><strong>Hospitals</strong>: 350 hospitals with an emergency department of level I (DEA I) or II (DEA II). Source: Ministero della Salute, open data on hospital facilities (January 2025).</li>
+        <li><strong>Upper-secondary schools</strong>: 3,981 school sites (licei and technical/vocational institutes), excluding adult-education, prison and special schools. Source: Ministero dell&rsquo;Istruzione e del Merito, school registry (January 2025), geocoded by address.</li>
+        <li><strong>Railway stations</strong>: 744 stations classified Silver, Gold or Platinum by Rete Ferroviaria Italiana (January 2025), geocoded by the author.</li>
+      </ul>
+      <p class="small">Services are shown as points with their type only; names and addresses are deliberately not published.</p>
+      <h3>Routes and times</h3>
+      <ul class="plain">
+        <li>Origin: the <strong>town hall</strong> of each municipality (7,896 municipalities, ISTAT boundaries of 1 January 2025).</li>
+        <li>For each municipality the 10 nearest hospitals, 14 nearest schools and 10 nearest stations as the crow flies are routed by car on <strong>OpenStreetMap</strong> roads with the <strong>OSRM</strong> engine (car profile); the services within <strong>120 minutes</strong> are kept, at most eight per type, always including the nearest. A count of &ldquo;8+&rdquo; means more exist beyond the eight shown.</li>
+        <li>Times are <strong>free-flow</strong>: no traffic, no ferry waiting time, no public transport. Routes are simplified for display (about 60&nbsp;m tolerance).</li>
+        <li>The <em>reference values</em> in the municipality panel come from the research work this map builds on, where the nearest service of each type and the SNAI hub were timed with the TomTom routing API (average of a week of departures, October 2025, with traffic) and OSRM as fallback: expect them to be a few minutes longer than the free-flow times.</li>
+      </ul>
+      <h3>Caveats</h3>
+      <ul class="plain">
+        <li>Small islands are routed only where a road connection exists; otherwise the nearest service is &ldquo;no data&rdquo;.</li>
+        <li>A municipality&rsquo;s town hall is not where everyone lives: in large municipalities the time from outlying hamlets can be much longer.</li>
+        <li>Road completeness and speed limits in OpenStreetMap vary; mountain roads are usually slower than the engine assumes.</li>
+      </ul>
+      <h3>Processing</h3>
+      <p>Built by the author from the THEMIA WP2 inner-areas research with Nicola Caravaggio (dynamic identification of Italian inner areas). The map shows only what is described above; no other variables are published here.</p>
+      <h3>Citation</h3>
+      <div class="cite">Santangelo, A. E. (2026). <em>Reach Observatory: car access to hospitals, schools and railway stations for Italian municipalities.</em> https://agapitosantangelo.github.io/reach/</div>
+      <h3>Licences</h3>
+      <p class="small">Routes and travel times are derived from OpenStreetMap data, &copy; OpenStreetMap contributors, ODbL. Hospitals: Ministero della Salute, IODL 2.0. Schools: MIM, CC BY. Stations: RFI. SNAI classes: Dipartimento per le Politiche di Coesione. ISTAT boundaries: CC BY 4.0. Basemap: &copy; <a href="https://openfreemap.org">OpenFreeMap</a>, &copy; OpenMapTiles, data &copy; OpenStreetMap contributors. Map built with MapLibre GL JS. App code: MIT, <a href="https://github.com/agapitosantangelo/reach">github.com/agapitosantangelo/reach</a>.</p>
+    </section>
+  </div>
+</main>
+<footer>&copy; 2026 Agapito Emanuele Santangelo &middot; Data: Ministero della Salute, MIM, RFI, SNAI, ISTAT &middot; Routing: OSRM on &copy; OpenStreetMap contributors (ODbL) &middot; Basemap &copy; OpenFreeMap &copy; OpenMapTiles</footer>
+<script>
+(function(){
+'use strict';
+const COL={h:'#d7301f',s:'#2b6cb0',t:'#2a9d8f'};
+const LABEL={h:'hospital',s:'school',t:'station'};
+const PLURAL={h:'hospitals',s:'schools',t:'stations'};
+const CLS={DEA1:'DEA I',DEA2:'DEA II',liceo:'liceo',tecnico:'technical / vocational',Silver:'Silver',Gold:'Gold',Platinum:'Platinum'};
+const SNAI={A:'A – Hub',B:'B – Inter-municipal hub',C:'C – Belt',D:'D – Intermediate',E:'E – Peripheral',F:'F – Ultra-peripheral'};
+const RAMP=['#fcfbfd','#dadaeb','#9e9ac8','#6a51a3','#3f007d'];
+const TYPES=['h','s','t'];
+const TABS=['map','regions','method'];
+const HOME={center:[12.4,42.0],zoom:5.1};
+const INTRO='<h2>How far is the nearest hospital, school or station?</h2><p>For every Italian municipality, the car travel time to the three essential services that define the national inner-areas policy (SNAI): hospitals with an emergency department (DEA I/II), upper-secondary schools and Silver/Gold/Platinum railway stations. <strong>Click a municipality</strong> (or search it), then drag the threshold: services within reach light up with their road routes.</p><p class="hint">Colours show minutes to the nearest service of the selected type. Routes and times are free-flow estimates on OpenStreetMap roads from the town hall.</p>';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+let M,P,G,map,svc=0,thr=30,timer=null,selId=null,R=null,regFilter=null,pointIdx={};
+
+function fail(e){console.error('Reach Observatory: data could not be loaded',e);
+  $('#map').innerHTML='<div class="error-box"><strong>Data could not be loaded.</strong><br>Please reload the page. If the problem persists, the data files may be temporarily unavailable.</div>';
+  for(const s of ['#thrbar','#varbar','#legend','#mapctl','#ticks'])$(s).style.display='none';}
+const getJSON=p=>fetch(p).then(r=>{if(!r.ok)throw new Error(p+' '+r.status);return r.json();});
+
+$('#sel').innerHTML=INTRO;
+Promise.all([getJSON('data/meta.json'),getJSON('data/points.json'),getJSON('data/comuni.geojson')])
+  .then(([m,p,g])=>{M=m;P=p;G=g;init();
+    window.REACH={get map(){return map},get M(){return M},get R(){return R},select,setThreshold,setSvc,showTab};}).catch(fail);
+
+function decode(s){const pts=[];let i=0,lat=0,lon=0;while(i<s.length){for(let w=0;w<2;w++){let res=0,sh=0,b;do{b=s.charCodeAt(i++)-63;res|=(b&0x1f)<<sh;sh+=5;}while(b>=0x20);const d=(res&1)?~(res>>1):(res>>1);if(w===0)lat+=d;else lon+=d;}pts.push([lon/1e5,lat/1e5]);}return pts;}
+const fmtMin=v=>v==null?'–':(Math.round(v)+' min');
+const fmtKm=v=>v==null?'':(v<10?v.toFixed(1):Math.round(v))+' km';
+
+function init(){
+  P.forEach((p,i)=>pointIdx[p[0]]=i);
+  const names=Object.entries(M.comuni).map(([id,c])=>[c.n+' ('+c.p+')',id]).sort((a,b)=>a[0].localeCompare(b[0]));
+  $('#names').innerHTML=names.map(([n])=>'<option value="'+esc(n)+'">').join('');
+  const byName=new Map(names);
+  $('#search').addEventListener('change',e=>{const id=byName.get(e.target.value);if(id){select(id,true);e.target.blur();}});
+  $('#reset').addEventListener('click',()=>{map.flyTo(HOME);});
+  document.querySelectorAll('#varbar .seg button').forEach(b=>b.addEventListener('click',()=>setSvc(+b.dataset.svc)));
+  $('#thr').addEventListener('input',e=>setThreshold(+e.target.value));
+  $('#play').addEventListener('click',togglePlay);
+  document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));
+  buildRegions();
+  map=new maplibregl.Map({container:'map',style:'https://tiles.openfreemap.org/styles/positron',center:HOME.center,zoom:HOME.zoom,minZoom:4,maxZoom:14,attributionControl:false});
+  map.addControl(new maplibregl.NavigationControl({showCompass:false}),'top-right');
+  map.addControl(new maplibregl.AttributionControl({compact:true}));
+  map.on('load',onLoad);
+}
+
+function onLoad(){
+  map.addSource('comuni',{type:'geojson',data:G,promoteId:'id'});
+  map.addSource('routes',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
+  map.addSource('points',{type:'geojson',promoteId:'id',data:{type:'FeatureCollection',features:P.map(p=>({type:'Feature',id:p[0],properties:{id:p[0],typ:p[1],cls:p[2]},geometry:{type:'Point',coordinates:[p[3],p[4]]}}))}});
+  map.addSource('origin',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
+  map.addSource('labels',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
+  const before=firstSymbol();
+  map.addLayer({id:'fill',type:'fill',source:'comuni',paint:{'fill-color':['case',['==',['feature-state','v'],null],'#cfcfcf',['interpolate',['linear'],['feature-state','v'],0,RAMP[0],15,RAMP[1],30,RAMP[2],45,RAMP[3],60,RAMP[4]]],
+    'fill-opacity':['case',['boolean',['feature-state','dim'],false],0.12,0.78]}},before);
+  map.addLayer({id:'line',type:'line',source:'comuni',paint:{'line-color':'#fff','line-width':['interpolate',['linear'],['zoom'],5,0.15,9,0.6],'line-opacity':0.8}},before);
+  map.addLayer({id:'selline',type:'line',source:'comuni',filter:['==',['get','id'],''],paint:{'line-color':'#1a1a1a','line-width':2.2}});
+  map.addLayer({id:'routes-casing',type:'line',source:'routes',filter:['<=',['get','min'],thr],layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#fff','line-width':['case',['get','near'],6,3.6],'line-opacity':0.9}});
+  map.addLayer({id:'routes',type:'line',source:'routes',filter:['<=',['get','min'],thr],layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':['match',['get','typ'],'h',COL.h,'s',COL.s,COL.t],'line-width':['case',['get','near'],3.4,1.6],'line-opacity':['case',['get','near'],1,0.75]}});
+  map.addLayer({id:'points',type:'circle',source:'points',paint:{
+    'circle-color':['match',['get','typ'],'h',COL.h,'s',COL.s,COL.t],
+    'circle-radius':['interpolate',['linear'],['zoom'],5,['case',['boolean',['feature-state','on'],false],['match',['get','typ'],'h',7,5.5],['match',['get','typ'],'h',2.6,'t',2.2,1.5]],9,['case',['boolean',['feature-state','on'],false],['match',['get','typ'],'h',8.5,7],['match',['get','typ'],'h',5,'t',4,3]]],
+    'circle-opacity':['case',['boolean',['feature-state','on'],false],1,['boolean',['feature-state','off'],false],0.18,['match',['get','typ'],'h',0.85,'t',0.7,0.45]],
+    'circle-stroke-color':'#fff','circle-stroke-width':['case',['boolean',['feature-state','on'],false],1.6,0.5]}});
+  map.addLayer({id:'origin',type:'circle',source:'origin',paint:{'circle-color':'#1a1a1a','circle-radius':6,'circle-stroke-color':'#fff','circle-stroke-width':2}});
+  map.addLayer({id:'labels',type:'symbol',source:'labels',layout:{'text-field':['get','t'],'text-font':['Noto Sans Regular'],'text-size':12,'text-offset':[0,1.1],'text-anchor':'top','text-allow-overlap':false},
+    paint:{'text-color':['match',['get','typ'],'h',COL.h,'s',COL.s,COL.t],'text-halo-color':'#fff','text-halo-width':1.6}});
+  paintIdle();legend();
+  const tip=$('#tip');
+  map.on('mousemove','fill',e=>{const f=e.features[0];const c=M.comuni[f.properties.id];map.getCanvas().style.cursor='pointer';
+    if(!c){tip.style.display='none';return;}
+    const o=c.o&&c.o[svc];
+    tip.innerHTML='<b>'+esc(c.n)+'</b> · '+esc(c.p)+'<br>nearest '+LABEL[TYPES[svc]]+': '+(o==null?'no data':fmtMin(o));
+    tip.style.left=e.point.x+'px';tip.style.top=e.point.y+'px';tip.style.display='block';});
+  map.on('mouseleave','fill',()=>{map.getCanvas().style.cursor='';tip.style.display='none';});
+  map.on('mousemove','points',e=>{const f=e.features[0];const st=map.getFeatureState({source:'points',id:f.properties.id});
+    tip.innerHTML='<b>'+LABEL[f.properties.typ]+'</b> · '+esc(CLS[f.properties.cls]||f.properties.cls)+(st.min!=null&&selId?'<br>'+fmtMin(st.min)+' from '+esc(M.comuni[selId].n):'');
+    tip.style.left=e.point.x+'px';tip.style.top=e.point.y+'px';tip.style.display='block';});
+  map.on('mouseleave','points',()=>{tip.style.display='none';});
+  map.on('click','fill',e=>{const pts=map.queryRenderedFeatures(e.point,{layers:['points']});if(pts.length)return;select(e.features[0].properties.id,false);});
+  readHash();
+}
+function firstSymbol(){for(const l of map.getStyle().layers)if(l.type==='symbol')return l.id;}
+
+function paintIdle(){for(const id in M.comuni){const c=M.comuni[id];const v=c.o?c.o[svc]:null;
+  map.setFeatureState({source:'comuni',id},{v:v==null?null:v,dim:regFilter!=null&&c.r!==regFilter});}}
+function legend(){$('#legtitle').textContent='Minutes by car to the nearest '+LABEL[TYPES[svc]];
+  $('#legbar').style.background='linear-gradient(90deg,'+RAMP.join(',')+')';$('#leglab').innerHTML='<span>0</span><span>15</span><span>30</span><span>45</span><span>60+ min</span>';}
+function setSvc(i){svc=i;document.querySelectorAll('#varbar .seg button').forEach(b=>b.classList.toggle('on',+b.dataset.svc===i));if(!selId)paintIdle();legend();}
+
+function setThreshold(v){thr=Math.max(5,Math.min(120,Math.round(v/5)*5));$('#thr').value=thr;$('#thrlab').textContent=thr;
+  if(!map||!map.getLayer('routes'))return;
+  map.setFilter('routes',['<=',['get','min'],thr]);map.setFilter('routes-casing',['<=',['get','min'],thr]);
+  if(R)applyReach();writeHash();}
+function togglePlay(){if(timer){clearInterval(timer);timer=null;$('#play').textContent='Play';return;}
+  if(!R)return;if(thr>=120)setThreshold(5);$('#play').textContent='Pause';
+  timer=setInterval(()=>{if(thr>=120){togglePlay();return;}setThreshold(thr+5);},500);}
+
+async function select(id,fly){const c=M.comuni[id];if(!c||!map.getLayer('points'))return;selId=id;
+  map.setFilter('selline',['==',['get','id'],id]);
+  map.getSource('origin').setData({type:'FeatureCollection',features:[{type:'Feature',geometry:{type:'Point',coordinates:[c.x,c.y]}}]});
+  clearPointStates();R=null;
+  renderSel(null,'loading');
+  let data;
+  try{data=await getJSON('data/c/'+id+'.json');}catch(e){console.warn(e);if(selId===id)renderSel(null,'error');return;}
+  if(selId!==id)return;
+  R=data;
+  const feats=[];for(const t of TYPES)for(const [pid,min,km,poly] of (R[t]||[])){feats.push({type:'Feature',properties:{typ:t,min,km,id:pid,near:false},geometry:{type:'LineString',coordinates:decode(poly)}});}
+  for(const t of TYPES){const first=feats.find(f=>f.properties.typ===t);if(first)first.properties.near=true;}
+  map.getSource('routes').setData({type:'FeatureCollection',features:feats});
+  for(const p of P)map.setFeatureState({source:'points',id:p[0]},{off:true});
+  for(const t of TYPES)for(const [pid,min] of (R[t]||[]))map.setFeatureState({source:'points',id:pid},{off:false,min});
+  for(const cid in M.comuni)map.setFeatureState({source:'comuni',id:cid},{dim:cid!==id});
+  applyReach();writeHash();
+  if(fly!==false){const b=[[c.x,c.y],[c.x,c.y]];for(const f of feats)if(f.properties.min<=Math.max(thr,30))for(const [x,y] of f.geometry.coordinates){if(x<b[0][0])b[0][0]=x;if(x>b[1][0])b[1][0]=x;if(y<b[0][1])b[0][1]=y;if(y>b[1][1])b[1][1]=y;}
+    map.fitBounds(b,{padding:window.innerWidth<880?30:60,maxZoom:10.5,duration:900});}
+  showTab('map');
+}
+function clearPointStates(){for(const p of P)map.setFeatureState({source:'points',id:p[0]},{on:false,off:false,min:null});
+  map.getSource('routes').setData({type:'FeatureCollection',features:[]});map.getSource('labels').setData({type:'FeatureCollection',features:[]});}
+function applyReach(){const labels=[];const counts={};
+  for(const t of TYPES){const items=R[t]||[];let n=0;
+    for(const [pid,min] of items){const on=min<=thr;map.setFeatureState({source:'points',id:pid},{on});if(on)n++;}
+    counts[t]=n;counts[t+'p']=items.length>=(M.keep||8)&&items[items.length-1][1]<=thr;
+    if(items.length&&items[0][1]<=thr){const p=P[pointIdx[items[0][0]]];labels.push({type:'Feature',properties:{typ:t,t:'nearest '+LABEL[t]+' · '+Math.round(items[0][1])+' min'},geometry:{type:'Point',coordinates:[p[3],p[4]]}});}}
+  map.getSource('labels').setData({type:'FeatureCollection',features:labels});
+  $('#count').innerHTML='Within <b>'+thr+' min</b> of '+esc(M.comuni[selId].n)+': '+TYPES.map(t=>'<i style="background:'+COL[t]+'"></i><b>'+counts[t]+(counts[t+'p']?'+':'')+'</b> '+PLURAL[t]).join(' ');
+  renderSel(counts,null);
+}
+function renderSel(counts,state){const c=M.comuni[selId];const box=$('#sel');
+  let h='<button id="back" type="button">&larr; Back to map</button><h2>'+esc(c.n)+'</h2><div class="sub">'+esc(c.p)+' · '+esc(M.regions[c.r]||'')+'</div>';
+  if(state==='loading'){h+='<p class="hint">Loading routes…</p>';}
+  else if(state==='error'){h+='<div class="warn">Routes for this municipality could not be loaded.</div>';}
+  else{
+    h+='<div class="counts">'+TYPES.map(t=>{const items=R[t]||[];const near=items[0];return '<div style="border-top:3px solid '+COL[t]+'"><div class="n">'+counts[t]+(counts[t+'p']?'+':'')+'</div><div class="l">'+PLURAL[t]+' within '+thr+' min</div><div class="m">nearest '+(near?fmtMin(near[1])+' · '+fmtKm(near[2]):'none within 120 min')+'</div></div>';}).join('')+'</div>';
+    const rows=[];for(const t of TYPES)(R[t]||[]).forEach((it,i)=>rows.push({t,i,it}));rows.sort((a,b)=>a.it[1]-b.it[1]);
+    h+='<table class="cls"><thead><tr><th>Service</th><th>Class</th><th>Min</th><th>Km</th></tr></thead><tbody>'+rows.map(r=>{const p=P[pointIdx[r.it[0]]];
+      return '<tr class="'+(r.it[1]<=thr?'':'out')+(r.i===0?' near':'')+'"><td><i style="background:'+COL[r.t]+'"></i>'+LABEL[r.t]+(r.i===0?' (nearest)':'')+'</td><td>'+esc(CLS[p[2]]||p[2])+'</td><td>'+Math.round(r.it[1])+'</td><td>'+(r.it[2]<10?r.it[2].toFixed(1):Math.round(r.it[2]))+'</td></tr>';}).join('')+'</tbody></table>';
+    h+='<p class="hint">Only services within 120 minutes are listed, at most eight per type. Free-flow times on OpenStreetMap roads from the town hall.</p>';
+  }
+  h+='<h3>Reference values (research dataset)</h3><dl class="kv"><dt>Nearest hospital</dt><dd>'+fmtMin(c.ho)+'</dd><dt>Nearest school</dt><dd>'+fmtMin(c.sc)+'</dd><dt>Nearest station</dt><dd>'+fmtMin(c.ts)+'</dd>'+
+    (c.polo?'<dt>SNAI hub</dt><dd>'+esc(c.polo)+(c.pm!=null?' · '+fmtMin(c.pm):'')+'</dd>':'')+
+    '<dt>SNAI class</dt><dd>'+(c.cls?esc(SNAI[c.cls]||c.cls)+' <span class="hint">(official 2021–27)</span>':(c.clt?esc(SNAI[c.clt]||c.clt)+' <span class="hint">(recomputed from travel time; not in a SNAI area)</span>':'–'))+'</dd></dl>'+
+    '<p class="hint">TomTom routing with traffic, average of a week of departures in October 2025; OSRM where TomTom was unavailable. Thresholds: intermediate &gt; 27.7 min, peripheral &gt; 40.9, ultra-peripheral &gt; 66.9.</p>';
+  box.innerHTML=h;$('#back').addEventListener('click',deselect);
+}
+function deselect(){selId=null;R=null;if(timer)togglePlay();map.setFilter('selline',['==',['get','id'],'']);map.getSource('origin').setData({type:'FeatureCollection',features:[]});
+  clearPointStates();paintIdle();$('#count').textContent='Click a municipality to see what it reaches.';$('#sel').innerHTML=INTRO;writeHash();}
+
+function buildRegions(){const agg={};const all={n:0,h:0,s:0,t:0,hm:[],ia:0};
+  for(const id in M.comuni){const c=M.comuni[id];const a=agg[c.r]||(agg[c.r]={n:0,h:0,s:0,t:0,hm:[],ia:0});
+    for(const g of [a,all]){g.n++;if(c.o){if(c.o[0]!=null&&c.o[0]<=30)g.h++;if(c.o[1]!=null&&c.o[1]<=30)g.s++;if(c.o[2]!=null&&c.o[2]<=30)g.t++;if(c.o[0]!=null)g.hm.push(c.o[0]);}
+      const k=c.cls||c.clt;if(k&&'DEF'.includes(k))g.ia++;}}
+  const med=a=>{if(!a.length)return null;const s=[...a].sort((x,y)=>x-y);return s[Math.floor(s.length/2)];};
+  const pct=(x,n)=>Math.round(100*x/n)+'%';
+  const row=(name,a,code,head)=>'<tr'+(head?' class="head"':'')+(code!=null?' data-r="'+code+'"':'')+'><td>'+esc(name)+'</td><td>'+a.n+'</td><td>'+pct(a.h,a.n)+'</td><td>'+pct(a.s,a.n)+'</td><td>'+pct(a.t,a.n)+'</td><td>'+(med(a.hm)==null?'–':Math.round(med(a.hm)))+'</td><td>'+pct(a.ia,a.n)+'</td></tr>';
+  const rows=Object.entries(agg).map(([r,a])=>[M.regions[r]||r,a,+r]).sort((x,y)=>y[1].h/y[1].n-x[1].h/x[1].n);
+  $('#rgtable').innerHTML='<table class="cls click"><thead><tr><th>Region</th><th>Munic.</th><th>Hosp. ≤30</th><th>School ≤30</th><th>Station ≤30</th><th>Med. min hosp.</th><th>Inner areas</th></tr></thead><tbody>'+row('Italy',all,null,true)+rows.map(([n,a,r])=>row(n,a,r)).join('')+'</tbody></table>';
+  document.querySelectorAll('#rgtable tr[data-r]').forEach(tr=>tr.addEventListener('click',()=>{const r=+tr.dataset.r;regFilter=regFilter===r?null:r;
+    document.querySelectorAll('#rgtable tr').forEach(x=>x.classList.toggle('sel',regFilter!=null&&+x.dataset.r===regFilter));if(!selId)paintIdle();}));
+}
+
+function showTab(t){if(!TABS.includes(t))return;document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('active',b.dataset.tab===t));
+  document.querySelectorAll('.tab').forEach(s=>s.classList.toggle('active',s.id==='tab-'+t));}
+function writeHash(){const h=selId?('#c='+selId+'&t='+thr):'';if(location.hash!==h)history.replaceState(null,'',location.pathname+location.search+h);}
+function readHash(){const m=/c=(\d{6})/.exec(location.hash),t=/t=(\d+)/.exec(location.hash);if(t)setThreshold(+t[1]);if(m&&M.comuni[m[1]])select(m[1],true);}
+})();
+</script>
+</body>
+</html>
