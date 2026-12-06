@@ -1,4 +1,4 @@
-# Reach Observatory — essential services by car, Italian municipalities
+# Reach Observatory: essential services by car, Italian municipalities
 
 Live: https://agapitosantangelo.github.io/reach/
 
